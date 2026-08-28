@@ -165,18 +165,19 @@ class UploadThread(QThread):
             self.log_signal.emit(f'<a href="{safe_url}">{url}</a>')
             self.finished_signal.emit(True)
 
-        except Exception as e:
-            # e.code holds 'fileexists-no-change'
-            if e.code == 'fileexists-no-change':
-                # Send a clean, readable message to your PyQt text box
-                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-                
-                self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
-           
-            else:
-                # Send other API errors (e.g., bad permissions, throttled)
-                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-
+            '''
+            except Exception as e:
+                # e.code holds 'fileexists-no-change'
+                if e.code == 'fileexists-no-change':
+                    # Send a clean, readable message to your PyQt text box
+                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+                    
+                    self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
+            
+                else:
+                    # Send other API errors (e.g., bad permissions, throttled)
+                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+            '''
 
         except Exception as e:
             self.log_signal.emit(f"Error: {str(e)}")
@@ -724,6 +725,11 @@ class UploaderWindow(QMainWindow):
         if index==3:
             self.preset = 'automobile'    
         
+    def unload_file(self):
+        self.image_label.setText('File not load')
+        self.file_path = ''
+        self.file_label.setText('')
+        
     def select_file(self):
         settings = QSettings(ORG_NAME, APP_NAME)
         saved_file_dir = settings.value("file_dir", ".") # Default to dot   
@@ -904,7 +910,8 @@ class UploaderWindow(QMainWindow):
     def on_finished(self, success):
         self.upload_btn.setEnabled(False) #prevent from click upload second time
         if success:
-            pass
+            self.unload_file()
+        
         else:
             pass
             QMessageBox.critical(self, "Failed", "An error occurred. Check the log.")

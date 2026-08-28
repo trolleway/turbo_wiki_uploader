@@ -78,14 +78,14 @@ class DescriptionGenerationThread(QThread):
     
     def check_wdobj_have_adm_loc(self,wdobj):
         if 'P131' not in wdobj.get('claims',{}):
-            id=wdobj['id']
-            self.log_signal.emit(f"Error: please set P131 for https://www.wikidata.org/wiki/{id}")
+            id=wdobj_dict['id']
+            self.log_signal.emit(f'''Error: please set P131 for <a href="https://www.wikidata.org/wiki/{id}">https://www.wikidata.org/wiki/{id}</a>''')
             return False
 
     def check_wdobj_have_labels(self,wdobj_dict):
         if 'en' not in wdobj_dict['labels']:
-            id=wdobj['id']
-            self.log_signal.emit(f"Error: please set English label for https://www.wikidata.org/wiki/{id}")
+            id=wdobj_dict['id']
+            self.log_signal.emit(f'''Error: please set English label for <a href="https://www.wikidata.org/wiki/{id}">https://www.wikidata.org/wiki/{id}</a>''')
             return False
         
 
@@ -180,7 +180,8 @@ class DescriptionGenerationThread(QThread):
                 if self.check_wdobj_have_adm_loc(place_wdobj) == False: description_failed = True
                 if self.check_wdobj_have_labels(place_wdobj) == False: description_failed = True
                 #if self.check_wdobj_have_labels(depicts_wdobj) == False: description_failed = True                
-                
+                if description_failed:
+                    return
                                 
                 
                 categories.append(self.wdobj_category(place_wdobj) )
