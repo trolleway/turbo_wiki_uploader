@@ -523,6 +523,10 @@ class UploaderWindow(QMainWindow):
         self.gen_desc_buttons['preset_place'] = QPushButton('Generate Description: Place', self)
         self.gen_desc_buttons['preset_place'].clicked.connect(self.generate_description)
         layout_preset_place.addWidget(self.gen_desc_buttons['preset_place'])
+                
+        self.gen_desc_buttons['preset+upload_place'] = QPushButton('Generate Description: Place and upload', self)
+        self.gen_desc_buttons['preset+upload_place'].clicked.connect(self.generate_description_and_upload)
+        layout_preset_place.addWidget(self.gen_desc_buttons['preset+upload_place'])
         tab_preset_place.setLayout(layout_preset_place)
 
 
@@ -542,6 +546,12 @@ class UploaderWindow(QMainWindow):
         self.gen_desc_buttons['preset_thing'] = QPushButton('Generate Description: Object In Place', self)
         self.gen_desc_buttons['preset_thing'].clicked.connect(self.generate_description)
         layout_preset_thing.addWidget(self.gen_desc_buttons['preset_thing'])
+        
+        
+        self.gen_desc_buttons['preset+upload_thing'] = QPushButton('Generate Description: Object In Place and upload', self)
+        self.gen_desc_buttons['preset+upload_thing'].clicked.connect(self.generate_description_and_upload)
+        layout_preset_thing.addWidget(self.gen_desc_buttons['preset+upload_thing'])
+        
         tab_preset_thing.setLayout(layout_preset_thing)
         
         
@@ -568,6 +578,12 @@ class UploaderWindow(QMainWindow):
         self.gen_desc_buttons['preset_03'] = QPushButton('Generate Description: Building/Address on street', self)
         self.gen_desc_buttons['preset_03'].clicked.connect(self.generate_description)
         layout_preset_03.addWidget(self.gen_desc_buttons['preset_03'])
+        
+        
+        self.gen_desc_buttons['preset+upload_03'] = QPushButton('Generate Description: Building/Address on street and upload', self)
+        self.gen_desc_buttons['preset+upload_03'].clicked.connect(self.generate_description_and_upload)
+        layout_preset_03.addWidget(self.gen_desc_buttons['preset+upload_03'])
+                
         tab_preset_03.setLayout(layout_preset_03)
 
 
@@ -602,6 +618,11 @@ class UploaderWindow(QMainWindow):
         self.gen_desc_buttons['preset_automobile'] = QPushButton('Generate Description: Automobile', self)
         self.gen_desc_buttons['preset_automobile'].clicked.connect(self.generate_description)
         layout_preset_automobile.addWidget(self.gen_desc_buttons['preset_automobile'])
+        
+        self.gen_desc_buttons['preset+upload_automobile'] = QPushButton('Generate Description: Automobile and upload', self)
+        self.gen_desc_buttons['preset+upload_automobile'].clicked.connect(self.generate_description_and_upload)
+        layout_preset_automobile.addWidget(self.gen_desc_buttons['preset+upload_automobile'])
+        
         tab_preset_automobile.setLayout(layout_preset_automobile)
 
         # tab group
@@ -790,6 +811,9 @@ class UploaderWindow(QMainWindow):
                 
         
         return fields
+    def generate_description_and_upload(self):
+        self.generate_description()
+        self.start_upload()
     def generate_description(self):
         self.upload_btn.setEnabled(False)
         is_invalid_input = False
@@ -895,6 +919,7 @@ class UploaderWindow(QMainWindow):
 
         if not (username and password and self.file_path and target_name):
             QMessageBox.warning(self, "Error", "Please fill in username, password, and generate description.")
+            QMessageBox.warning(self, "notice", f"{username=} {password=} {self.file_path=} {target_name=}")
             return
         if self.large_desc_output.toPlainText().strip()=='':
             QMessageBox.warning(self, "Error", "Please generate description frist")

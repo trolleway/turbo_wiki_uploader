@@ -74,7 +74,7 @@ class DescriptionGenerationThread(QThread):
                 return wdobj['sitelinks']['commonswiki']['title']
         if 'P373' in wdobj.get('claims',{}):
             return 'Category:'+wdobj['claims']['P373'][0]['mainsnak']['datavalue']['value']
-        return None
+        return ''
     
     def check_wdobj_have_adm_loc(self,wdobj):
         if 'P131' not in wdobj.get('claims',{}):
@@ -309,7 +309,8 @@ class DescriptionGenerationThread(QThread):
                     category = self.get_category_for_object_in_location(wdobj,place_wdobj)
                     if category is None:
                         category = self.wdobj_category(wdobj)
-                    
+                    if category is None or category == '' or category.strip()=='Category:':
+                        self.log_signal.emit(f"Error: please set category for http://wikidata.org/wiki/{wdid}")
                     export_depicts.append(wdobj['id'])    
                     
                     self.log_signal.emit(category)
