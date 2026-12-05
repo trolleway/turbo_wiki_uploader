@@ -520,13 +520,15 @@ class UploaderWindow(QMainWindow):
         self.preset_place_depicts = WikidataSearchWidget( placeholder_text="Search for place...",title="Wikidata entities for depicts (optional)")
         layout_preset_place.addWidget(self.preset_place_depicts)
         
+        generate_buttons_layout_place=QHBoxLayout()
         self.gen_desc_buttons['preset_place'] = QPushButton('Generate Description: Place', self)
         self.gen_desc_buttons['preset_place'].clicked.connect(self.generate_description)
-        layout_preset_place.addWidget(self.gen_desc_buttons['preset_place'])
+        generate_buttons_layout_place.addWidget(self.gen_desc_buttons['preset_place'])
                 
         self.gen_desc_buttons['preset+upload_place'] = QPushButton('Generate Description: Place and upload', self)
         self.gen_desc_buttons['preset+upload_place'].clicked.connect(self.generate_description_and_upload)
-        layout_preset_place.addWidget(self.gen_desc_buttons['preset+upload_place'])
+        generate_buttons_layout_place.addWidget(self.gen_desc_buttons['preset+upload_place'])
+        layout_preset_place.addLayout(generate_buttons_layout_place)
         tab_preset_place.setLayout(layout_preset_place)
 
 
@@ -543,15 +545,16 @@ class UploaderWindow(QMainWindow):
         self.preset_thing_place = WikidataSearchWidget( placeholder_text="Search for place...",title="Place entity: Street, town, museum, event")
         layout_preset_thing.addWidget(self.preset_thing_place)
         
+        generate_buttons_layout_thing=QHBoxLayout()
         self.gen_desc_buttons['preset_thing'] = QPushButton('Generate Description: Object In Place', self)
         self.gen_desc_buttons['preset_thing'].clicked.connect(self.generate_description)
-        layout_preset_thing.addWidget(self.gen_desc_buttons['preset_thing'])
+        generate_buttons_layout_thing.addWidget(self.gen_desc_buttons['preset_thing'])
         
         
         self.gen_desc_buttons['preset+upload_thing'] = QPushButton('Generate Description: Object In Place and upload', self)
         self.gen_desc_buttons['preset+upload_thing'].clicked.connect(self.generate_description_and_upload)
-        layout_preset_thing.addWidget(self.gen_desc_buttons['preset+upload_thing'])
-        
+        generate_buttons_layout_thing.addWidget(self.gen_desc_buttons['preset+upload_thing'])
+        layout_preset_thing.addLayout(generate_buttons_layout_thing)
         tab_preset_thing.setLayout(layout_preset_thing)
         
         
@@ -575,15 +578,16 @@ class UploaderWindow(QMainWindow):
         layout_preset_03.addWidget(self.preset_03_housenumber)
         self.preset_03_housenumber.setStyleSheet(self.css_textedit)
         
+        generate_buttons_layout_03h=QHBoxLayout()
         self.gen_desc_buttons['preset_03'] = QPushButton('Generate Description: Building/Address on street', self)
         self.gen_desc_buttons['preset_03'].clicked.connect(self.generate_description)
-        layout_preset_03.addWidget(self.gen_desc_buttons['preset_03'])
+        generate_buttons_layout_03h.addWidget(self.gen_desc_buttons['preset_03'])
         
         
         self.gen_desc_buttons['preset+upload_03'] = QPushButton('Generate Description: Building/Address on street and upload', self)
         self.gen_desc_buttons['preset+upload_03'].clicked.connect(self.generate_description_and_upload)
-        layout_preset_03.addWidget(self.gen_desc_buttons['preset+upload_03'])
-                
+        generate_buttons_layout_03h.addWidget(self.gen_desc_buttons['preset+upload_03'])
+        layout_preset_03.addLayout(generate_buttons_layout_03h)        
         tab_preset_03.setLayout(layout_preset_03)
 
 
@@ -615,14 +619,15 @@ class UploaderWindow(QMainWindow):
         layout_preset_automobile.addWidget(self.preset_automobile_registration)
         self.preset_automobile_registration.setStyleSheet(self.css_textedit)
         
+        generate_buttons_layout_automobile=QHBoxLayout()
         self.gen_desc_buttons['preset_automobile'] = QPushButton('Generate Description: Automobile', self)
         self.gen_desc_buttons['preset_automobile'].clicked.connect(self.generate_description)
-        layout_preset_automobile.addWidget(self.gen_desc_buttons['preset_automobile'])
+        generate_buttons_layout_automobile.addWidget(self.gen_desc_buttons['preset_automobile'])
         
         self.gen_desc_buttons['preset+upload_automobile'] = QPushButton('Generate Description: Automobile and upload', self)
         self.gen_desc_buttons['preset+upload_automobile'].clicked.connect(self.generate_description_and_upload)
-        layout_preset_automobile.addWidget(self.gen_desc_buttons['preset+upload_automobile'])
-        
+        generate_buttons_layout_automobile.addWidget(self.gen_desc_buttons['preset+upload_automobile'])
+        layout_preset_automobile.addLayout(generate_buttons_layout_automobile)
         tab_preset_automobile.setLayout(layout_preset_automobile)
 
         # tab group
@@ -656,20 +661,27 @@ class UploaderWindow(QMainWindow):
         
         right_layout.addWidget(self.tab_presets)
         
+        layout_filename_and_desc=QHBoxLayout()
+        layout_filename=QVBoxLayout()
 
-
-        right_layout.addWidget(QLabel("File name on Wikimedia Commons:"))
+        layout_filename.addWidget(QLabel("File name on Wikimedia Commons:"))
         self.filename_input = QLineEdit(self)
         self.filename_input.setPlaceholderText('Wikimedia Commons file name')
         self.filename_input.setStyleSheet(self.css_textedit)
-        right_layout.addWidget(self.filename_input)
-
-        right_layout.addWidget(QLabel("English Description (going to SDC):"))
+        layout_filename.addWidget(self.filename_input)
+        
+        layout_filename_and_desc.addLayout(layout_filename)
+        
+        layout_description = QVBoxLayout()
+        layout_description.addWidget(QLabel("English Description (going to SDC):"))
         self.desc_input = QTextEdit(self)
         self.desc_input.setPlaceholderText('Description for SDC')
         self.desc_input.setMaximumHeight(100)
         self.desc_input.setStyleSheet(self.css_textedit)
-        right_layout.addWidget(self.desc_input)
+        layout_description.addWidget(self.desc_input)
+        layout_filename_and_desc.addLayout(layout_description)
+        
+        right_layout.addLayout(layout_filename_and_desc)
 
         right_layout.addWidget(QLabel("Wikitext for file"))
         self.large_desc_output = QTextEdit(self)
