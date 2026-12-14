@@ -106,6 +106,7 @@ class DescriptionGenerationThread(QThread):
             try:
                 timestamp = exifdata['dt_iso']
                 timestamp2 = datetime.fromisoformat(timestamp).strftime('%Y%m%d_%H%M%S')
+                dateyyyymmdd = datetime.fromisoformat(timestamp).strftime('%Y-%m-%d')
             except:
                 self.log_signal.emit(f"Error: while reading datetime. The image must have datetime in EXIF")
             ext = os.path.splitext(self.file_path)[1]
@@ -356,6 +357,7 @@ class DescriptionGenerationThread(QThread):
                                 
                 
                 categories.append(self.wdobj_category(place_wdobj) )
+                categories.append('Category:Railway photographs taken on '+dateyyyymmdd)
                 
                 for wdid in self.preset_fields.get('train_depicts')+ self.preset_fields.get('train_model'):
                     wdobj=self.get_wikidata_object(wdid)
@@ -385,9 +387,8 @@ class DescriptionGenerationThread(QThread):
                 placename = place_wdobj['labels']['en']['value']
                 model = model_wdobj['labels']['en']['value']
                 registration=self.preset_fields.get('train_identification','')
-                if registration != '': registration+=' '
-                commons_filename = f"{model} {placename} {registration}{timestamp2}{ext}"
-                short_description = f"{model} {registration}in {cityname}, {placename}"
+                commons_filename = f"{registration} {placename} {timestamp2}{ext}"
+                short_description = f"{registration}, {placename}"
                 export_place_of_creation_wdid = place_wdobj['id']
             
             
