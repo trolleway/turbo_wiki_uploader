@@ -673,7 +673,7 @@ class UploaderWindow(QMainWindow):
         layout_filename_and_desc.addLayout(layout_filename)
         
         layout_description = QVBoxLayout()
-        layout_description.addWidget(QLabel("English Description (going to SDC):"))
+        layout_description.addWidget(QLabel("English Description for SDC:"))
         self.desc_input = QTextEdit(self)
         self.desc_input.setPlaceholderText('Description for SDC')
         self.desc_input.setMaximumHeight(100)

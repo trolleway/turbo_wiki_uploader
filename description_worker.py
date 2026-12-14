@@ -337,7 +337,59 @@ class DescriptionGenerationThread(QThread):
                 short_description = f"{model} {registration}in {cityname}, {placename}"
                 export_place_of_creation_wdid = place_wdobj['id']
             
+            elif self.preset=='train':
+            
+                #categories
+                categories=list()
+                categories_text=''
 
+                
+
+                place_wdobj = self.get_wikidata_object(self.preset_fields.get('train_place','')[0])
+                model_wdobj = self.get_wikidata_object(self.preset_fields.get('train_model','')[0])
+                                
+
+                if self.check_wdobj_have_adm_loc(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(model_wdobj) == False: description_failed = True                
+                
+                                
+                
+                categories.append(self.wdobj_category(place_wdobj) )
+                
+                for wdid in self.preset_fields.get('train_depicts')+ self.preset_fields.get('train_model'):
+                    wdobj=self.get_wikidata_object(wdid)
+                    category = self.get_category_for_object_in_location(wdobj,place_wdobj)
+                    if category is None:
+                        category = self.wdobj_category(wdobj)
+                    if category is None or category == '' or category.strip()=='Category:':
+                        self.log_signal.emit(f"Error: please set category for http://wikidata.org/wiki/{wdid}")
+                    export_depicts.append(wdobj['id'])    
+                    
+                    self.log_signal.emit(category)
+                    if category is not None:
+                        if 'Category:' not in category:
+                            category = 'Category:'+category
+                        categories.append(category)
+                        category_for_location_needed = False
+                
+
+                categories = [x for x in categories if x is not None]
+                categories = [f"[[{item}]]\n" for item in categories]
+                categories = list(set(categories))
+                
+                if len(categories)>0:
+                    categories_text="\n".join(categories)  
+                    
+
+                placename = place_wdobj['labels']['en']['value']
+                model = model_wdobj['labels']['en']['value']
+                registration=self.preset_fields.get('train_identification','')
+                if registration != '': registration+=' '
+                commons_filename = f"{model} {placename} {registration}{timestamp2}{ext}"
+                short_description = f"{model} {registration}in {cityname}, {placename}"
+                export_place_of_creation_wdid = place_wdobj['id']
+            
             
             if not self.camera_location_lat or not self.camera_location_lon:
                 self.log_signal.emit(f"Error: please set camera location coordinates")
