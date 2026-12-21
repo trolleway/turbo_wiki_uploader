@@ -613,7 +613,6 @@ class UploaderWindow(QMainWindow):
         layout_preset_automobile.addLayout(layout_preset_automobileh)
         layout_preset_automobile.addLayout(layout_preset_automobileh2)
         
-        
         layout_preset_automobile.addWidget(QLabel("Registration plate (optional)"))
         self.preset_automobile_registration = QLineEdit()
         layout_preset_automobile.addWidget(self.preset_automobile_registration)
@@ -630,6 +629,42 @@ class UploaderWindow(QMainWindow):
         layout_preset_automobile.addLayout(generate_buttons_layout_automobile)
         tab_preset_automobile.setLayout(layout_preset_automobile)
 
+        # tab_train
+        tab_preset_train = QWidget()
+        layout_preset_train = QVBoxLayout()
+        layout_preset_trainh = QHBoxLayout()
+        layout_preset_trainh2 = QHBoxLayout()
+
+        layout_preset_train.addWidget(QLabel("Train, locomotive"))
+        self.preset_train_place = WikidataSearchWidget( placeholder_text="Search for station...",title="Station or place wikidata entity:")
+        layout_preset_trainh.addWidget(self.preset_train_place)
+        layout_preset_train.addLayout(layout_preset_trainh)
+        
+        self.preset_train_model = WikidataSearchWidget( placeholder_text="Search for locomotive or train model...",title="Train model")
+        layout_preset_trainh2.addWidget(self.preset_train_model)
+        
+        
+        self.preset_train_depicts = WikidataSearchWidget( placeholder_text="Search for depicts...",title="Depicts (building, appartment building, shop):")
+        layout_preset_trainh2.addWidget(self.preset_train_depicts)
+        layout_preset_train.addLayout(layout_preset_trainh)
+        layout_preset_train.addLayout(layout_preset_trainh2)
+        
+        layout_preset_train.addWidget(QLabel("Identification string (label on locomovive)"))
+        self.preset_train_identification = QLineEdit()
+        layout_preset_train.addWidget(self.preset_train_identification)
+        self.preset_train_identification.setStyleSheet(self.css_textedit)
+        
+        generate_buttons_layout_train=QHBoxLayout()
+        self.gen_desc_buttons['preset_train'] = QPushButton('Generate Description: train', self)
+        self.gen_desc_buttons['preset_train'].clicked.connect(self.generate_description)
+        generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset_train'])
+        
+        self.gen_desc_buttons['preset+upload_train'] = QPushButton('Generate Description: train and upload', self)
+        self.gen_desc_buttons['preset+upload_train'].clicked.connect(self.generate_description_and_upload)
+        generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset+upload_train'])
+        layout_preset_train.addLayout(generate_buttons_layout_train)
+        tab_preset_train.setLayout(layout_preset_train)
+        
         # tab group
         self.label_preset_select = QLabel("Preset:")
         right_layout.addWidget(self.label_preset_select)
@@ -639,6 +674,9 @@ class UploaderWindow(QMainWindow):
         self.tab_presets.addTab(tab_preset_thing, "Object in place")
         self.tab_presets.addTab(tab_preset_03, "Building/Address on street")
         self.tab_presets.addTab(tab_preset_automobile, "Automobile")
+        #self.tab_presets.addTab(tab_preset_bus, "Bus")
+        self.tab_presets.addTab(tab_preset_train, "Train")
+        #self.tab_presets.addTab(tab_preset_tram, "Tram)
         self.tab_presets.setCurrentIndex(0)
         self.tab_presets.currentChanged.connect(self.on_preset_tab_change)
         self.tab_presets.setStyleSheet(
@@ -673,7 +711,7 @@ class UploaderWindow(QMainWindow):
         layout_filename_and_desc.addLayout(layout_filename)
         
         layout_description = QVBoxLayout()
-        layout_description.addWidget(QLabel("English Description (going to SDC):"))
+        layout_description.addWidget(QLabel("English Description for SDC:"))
         self.desc_input = QTextEdit(self)
         self.desc_input.setPlaceholderText('Description for SDC')
         self.desc_input.setMaximumHeight(100)
@@ -756,7 +794,9 @@ class UploaderWindow(QMainWindow):
         if index==2:
             self.preset = 'address'
         if index==3:
-            self.preset = 'automobile'    
+            self.preset = 'automobile'  
+        if index==4:
+            self.preset = 'train'   
         
     def unload_file(self):
         self.image_label.setText('File not load')
@@ -820,6 +860,11 @@ class UploaderWindow(QMainWindow):
         fields['automobile_depicts']=self.preset_automobile_depicts.get_selected_qids()
         fields['automobile_model']=self.preset_automobile_model.get_selected_qids()
         fields['automobile_registration']=self.preset_automobile_registration.text()
+        
+        fields['train_place']=self.preset_train_place.get_selected_qids()
+        fields['train_depicts']=self.preset_train_depicts.get_selected_qids()
+        fields['train_model']=self.preset_train_model.get_selected_qids()
+        fields['train_identification']=self.preset_train_identification.text()
                 
         
         return fields
