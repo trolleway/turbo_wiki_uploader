@@ -165,25 +165,29 @@ class UploadThread(QThread):
             self.log_signal.emit(f'<a href="{safe_url}">{url}</a>')
             self.finished_signal.emit(True)
 
-            '''
-            except Exception as e:
-                # e.code holds 'fileexists-no-change'
-                if e.code == 'fileexists-no-change':
-                    # Send a clean, readable message to your PyQt text box
-                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-                    
-                    self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
             
-                else:
-                    # Send other API errors (e.g., bad permissions, throttled)
-                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-            '''
-
         except Exception as e:
+            # e.code holds 'fileexists-no-change'
+            if e.code in ('fileexists-no-change','invalid-entity-id'):
+                # Send a clean, readable message to your PyQt text box
+                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+                
+                self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
+        
+        
+            else:
+                # Send other API errors (e.g., bad permissions, throttled)
+                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+                self.finished_signal.emit(False)
+                QMessageBox.critical(self, "Failed", "An error occurred. Check the log.")        
+
+        '''except Exception as e:
             self.log_signal.emit(f"Error: {str(e)}")
             self.finished_signal.emit(False)
             QMessageBox.critical(self, "Failed", "An error occurred. Check the log.")
-
+        '''
+        
+        
     def move_file_to_uploaded_dir(self, filename, uploaded_folder_path):
         # move uploaded file to subfolder
         if not os.path.exists(uploaded_folder_path):
