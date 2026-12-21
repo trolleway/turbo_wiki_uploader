@@ -172,7 +172,9 @@ class UploadThread(QThread):
                 # Send a clean, readable message to your PyQt text box
                 self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
                 
-                self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
+                self.log_signal.emit("This file is an exact duplicate already on Commons.")
+
+                self.finished_signal.emit(True)
         
         
             else:
