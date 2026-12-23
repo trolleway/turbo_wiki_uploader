@@ -213,6 +213,7 @@ def import_json(d):
 class JavaScriptHandler(QObject):
     coordinatesUpdated = pyqtSignal(str, str)
     mapMoved = pyqtSignal(str, str, int)
+    urlCopied = pyqtSignal(str)
     
     @pyqtSlot(str, str)
     def coordinatesUpdatedSlot(self, lat, lng):
@@ -222,6 +223,10 @@ class JavaScriptHandler(QObject):
     @pyqtSlot(str, str, int)
     def mapMovedSlot(self, lat, lng, zoom):
         self.mapMoved.emit(lat, lng, zoom)
+    
+    @pyqtSlot(str)
+    def wikidataPointClickedSlot(self, url):
+        self.urlCopied.emit(url)
         
 class CustomWebEnginePage(QWebEnginePage):
     def javaScriptConsoleMessage(self, level, message, line_number, source_id):
@@ -256,7 +261,25 @@ class MapWidget(QWebEngineView):
 }<!-- мне страшно -->
             .leaflet-control-attribution a[href^="https://leafletjs.com"]::before {
     content: "";
-    display: inline;</style>
+    display: inline;
+            }
+            .wd-point-icon {
+                background: transparent;
+                border: none;
+            }
+            .wd-point-icon .wd-label {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #666;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font: 11px/1.4 sans-serif;
+    color: #222;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    display: inline-block;
+    transform: translate(-50%, -100%);
+}</style>
         </head>
         <body>
             <div id="map" style="height: 380px"></div> <!-- height: 500px; -->
@@ -271,6 +294,8 @@ class MapWidget(QWebEngineView):
                 }).addTo(map);
                 
                 var markers = [];
+                var wikidataLayer = L.layerGroup().addTo(map);
+                L.control.layers(null, { 'Wikidata entities near center': wikidataLayer }, { position: 'topright', collapsed: true }).addTo(map);
                 
                 new QWebChannel(qt.webChannelTransport, function(channel) {
                     window.jsHandler = channel.objects.jsHandler;
@@ -325,6 +350,91 @@ class MapWidget(QWebEngineView):
                     map.setView(position, zoom);
                 }
                 
+                var nearbyTimer = null;
+                var nearbyAbort = null;
+                
+                function escapeHtml(text) {
+                    var div = document.createElement('div');
+                    div.textContent = text;
+                    return div.innerHTML;
+                }
+                
+                function renderWikidataPoints(bindings) {
+                    wikidataLayer.clearLayers();
+                    bindings.forEach(function(b) {
+                        if (!b.item || !b.coord) return;
+                        var qid = b.item.value.split('/').pop();
+                        var entityUrl = 'https://www.wikidata.org/wiki/' + qid;
+                        var coordMatch = b.coord.value.match(/Point\\(([-\\d.]+) ([-\\d.]+)\\)/);
+                        if (!coordMatch) return;
+                        var lng = parseFloat(coordMatch[1]);
+                        var lat = parseFloat(coordMatch[2]);
+                        var label = (b.itemLabel && b.itemLabel.value) ? b.itemLabel.value : qid;
+                        
+                        var icon = L.divIcon({
+                            className: 'wd-point-icon',
+                            html: '<div class="wd-label">' + escapeHtml(label) + '</div>',
+                            iconSize: null,
+                            iconAnchor: [0, 0]
+                        });
+                        
+                        var marker = L.marker([lat, lng], { icon: icon }).addTo(wikidataLayer);
+                        marker.bindTooltip(qid, { direction: 'top', opacity: 0.95 });
+                        marker.on('click', function(e) {
+                            L.DomEvent.stopPropagation(e);
+                            if (window.jsHandler) {
+                                window.jsHandler.wikidataPointClickedSlot(entityUrl);
+                            }
+                        });
+                    });
+                }
+                
+                function fetchWikidataNear(center) {
+                    if (nearbyAbort) {
+                        nearbyAbort.abort();
+                    }
+                    nearbyAbort = new AbortController();
+                    var signal = nearbyAbort.signal;
+                    
+                    var query = 'SELECT DISTINCT ?item ?itemLabel ?coord WHERE {' +
+                        '  SERVICE wikibase:around {' +
+                        '    ?item wdt:P625 ?coord .' +
+                        '    bd:serviceParam wikibase:center "Point(' + center.lng.toFixed(5) + ' ' + center.lat.toFixed(5) + ')"^^geo:wktLiteral .' +
+                        '    bd:serviceParam wikibase:radius "1" .' +
+                        '  }' +
+                        '  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }' +
+                        '}' +
+                        'LIMIT 100';
+                    
+                    var url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query);
+                    
+                    fetch(url, { headers: { 'Accept': 'application/sparql-results+json' }, signal: signal })
+                        .then(function(response) {
+                            if (!response.ok) {
+                                throw new Error('SPARQL request failed: ' + response.status);
+                            }
+                            return response.json();
+                        })
+                        .then(function(data) {
+                            var bindings = (data.results && data.results.bindings) || [];
+                            renderWikidataPoints(bindings);
+                        })
+                        .catch(function(err) {
+                            if (err.name === 'AbortError') return;
+                            console.log('Wikidata nearby query error: ' + err.message);
+                        });
+                }
+                
+                function scheduleNearbyQuery() {
+                    if (nearbyTimer) {
+                        clearTimeout(nearbyTimer);
+                    }
+                    nearbyTimer = setTimeout(function() {
+                        nearbyTimer = null;
+                        fetchWikidataNear(map.getCenter());
+                    }, 500);
+                }
+                
                 map.on('moveend', function(e) {
                 var center = map.getCenter();
                 var zoom = map.getZoom();
@@ -335,6 +445,7 @@ class MapWidget(QWebEngineView):
                         zoom
                     );
                 }
+                scheduleNearbyQuery();
             });
             
             </script>
@@ -490,6 +601,7 @@ class UploaderWindow(QMainWindow):
             self.update_coordinate_in_app
         )
         self.map_widget.jsHandler.mapMoved.connect(self.update_map_link)
+        self.map_widget.jsHandler.urlCopied.connect(self.copy_wikidata_url_to_clipboard)
         
         self.labels_layout=QHBoxLayout()
         self.file_label = QLabel('No file selected', self)
@@ -791,6 +903,12 @@ class UploaderWindow(QMainWindow):
         self.wikidata_link_label.setText(f'<a href="{url}" style="color: #0066cc; text-decoration: underline;">Wikidata objects on Wikishootme map at this location</a>')
         # Store the current URL for potential use elsewhere
         self.current_map_url = url
+
+    def copy_wikidata_url_to_clipboard(self, url):
+        """Copies a Wikidata entity URL to the system clipboard when a map point is clicked."""
+        QApplication.clipboard().setText(url)
+        safe_url = html.escape(url)
+        self.log_output.append(f'Copied to clipboard: <a href="{safe_url}">{url}</a>')
             
     def on_preset_tab_change(self, index):
         if index==0:
