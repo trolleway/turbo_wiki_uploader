@@ -534,6 +534,10 @@ class UploaderWindow(QMainWindow):
         # Search Logic Setup
         self.depicts = []
         self.place_of_creation = ''
+        # Flag: set when "generate + upload" clicked; cleared when upload starts
+        # or when generation fails. Prevents start_upload() from running before
+        # the background description generation has finished successfully.
+        self._upload_after_generation = False
 
         
         self.file_path = None
@@ -890,6 +894,10 @@ class UploaderWindow(QMainWindow):
         for button in self.gen_desc_buttons.values():
             button.setEnabled(True)
         self.upload_btn.setEnabled(True)
+        # If the thread finished without a successful generation
+        # (description_generated was never delivered), cancel any pending
+        # auto-upload so a later manual "Generate" won't surprise-upload.
+        self._upload_after_generation = False
         QApplication.restoreOverrideCursor()
                         
     def show_tutorial(self):
@@ -993,8 +1001,10 @@ class UploaderWindow(QMainWindow):
         
         return fields
     def generate_description_and_upload(self):
-        self.generate_description()
-        self.start_upload()
+        self._upload_after_generation = True
+        if not self.generate_description():
+            # Generation didn't even start (invalid input): don't schedule upload
+            self._upload_after_generation = False
     def generate_description(self):
         self.upload_btn.setEnabled(False)
         is_invalid_input = False
@@ -1010,7 +1020,7 @@ class UploaderWindow(QMainWindow):
 
             
         if is_invalid_input:
-            return
+            return False
         # Disable the button to prevent multiple concurrent generations
         self.desc_buttons_disable()
 
@@ -1039,6 +1049,7 @@ class UploaderWindow(QMainWindow):
         
         # Launch the thread
         self.desc_thread.start()
+        return True
         
 
     def on_description_ready(self, description_dict):
@@ -1056,6 +1067,13 @@ class UploaderWindow(QMainWindow):
         self.depicts = description_dict['depicts']
         self.place_of_creation = description_dict['place_of_creation']
         self.upload_btn.setEnabled(True)
+        
+        # If the "generate + upload" button was used, start the upload now.
+        # This runs only on success, AFTER all fields are populated:
+        # delayed here so start_upload() begins only after generation ends.
+        if self._upload_after_generation:
+            self._upload_after_generation = False
+            self.start_upload()
         
         
 
