@@ -37,7 +37,7 @@ from wikidata_search_widget import WikidataSearchWidget
 ORG_NAME = "trolleway"
 APP_NAME = "turbo_wiki_uploader"
 
-YELLOW4FORM = '#edf8b1'
+YELLOW4FORM = "#F8F0B1"
 BLACK4FORM = "#000000"
 GRAY4FORM = "#8B8B8BFF"
 USERAGENT = 'TurboWikiUploader/1.0  (trolleway@yandex.ru)'
