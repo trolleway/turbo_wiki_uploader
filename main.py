@@ -37,7 +37,7 @@ from wikidata_search_widget import WikidataSearchWidget
 ORG_NAME = "trolleway"
 APP_NAME = "turbo_wiki_uploader"
 
-YELLOW4FORM = '#edf8b1'
+YELLOW4FORM = "#F8F0B1"
 BLACK4FORM = "#000000"
 GRAY4FORM = "#8B8B8BFF"
 USERAGENT = 'TurboWikiUploader/1.0  (trolleway@yandex.ru)'
@@ -165,25 +165,31 @@ class UploadThread(QThread):
             self.log_signal.emit(f'<a href="{safe_url}">{url}</a>')
             self.finished_signal.emit(True)
 
-            '''
-            except Exception as e:
-                # e.code holds 'fileexists-no-change'
-                if e.code == 'fileexists-no-change':
-                    # Send a clean, readable message to your PyQt text box
-                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-                    
-                    self.log_signal.emit("This file is an exact duplicate already on Commons. File will moved to /commons_duplicates folder")
             
-                else:
-                    # Send other API errors (e.g., bad permissions, throttled)
-                    self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-            '''
-
         except Exception as e:
+            # e.code holds 'fileexists-no-change'
+            if e.code in ('fileexists-no-change','invalid-entity-id'):
+                # Send a clean, readable message to your PyQt text box
+                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+                
+                self.log_signal.emit("This file is an exact duplicate already on Commons.")
+
+                self.finished_signal.emit(True)
+        
+        
+            else:
+                # Send other API errors (e.g., bad permissions, throttled)
+                self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
+                self.finished_signal.emit(False)
+                QMessageBox.critical(self, "Failed", "An error occurred. Check the log.")        
+
+        '''except Exception as e:
             self.log_signal.emit(f"Error: {str(e)}")
             self.finished_signal.emit(False)
             QMessageBox.critical(self, "Failed", "An error occurred. Check the log.")
-
+        '''
+        
+        
     def move_file_to_uploaded_dir(self, filename, uploaded_folder_path):
         # move uploaded file to subfolder
         if not os.path.exists(uploaded_folder_path):
@@ -207,6 +213,7 @@ def import_json(d):
 class JavaScriptHandler(QObject):
     coordinatesUpdated = pyqtSignal(str, str)
     mapMoved = pyqtSignal(str, str, int)
+    urlCopied = pyqtSignal(str)
     
     @pyqtSlot(str, str)
     def coordinatesUpdatedSlot(self, lat, lng):
@@ -216,6 +223,10 @@ class JavaScriptHandler(QObject):
     @pyqtSlot(str, str, int)
     def mapMovedSlot(self, lat, lng, zoom):
         self.mapMoved.emit(lat, lng, zoom)
+    
+    @pyqtSlot(str)
+    def wikidataPointClickedSlot(self, url):
+        self.urlCopied.emit(url)
         
 class CustomWebEnginePage(QWebEnginePage):
     def javaScriptConsoleMessage(self, level, message, line_number, source_id):
@@ -250,7 +261,25 @@ class MapWidget(QWebEngineView):
 }<!-- мне страшно -->
             .leaflet-control-attribution a[href^="https://leafletjs.com"]::before {
     content: "";
-    display: inline;</style>
+    display: inline;
+            }
+            .wd-point-icon {
+                background: transparent;
+                border: none;
+            }
+            .wd-point-icon .wd-label {
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #666;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font: 11px/1.4 sans-serif;
+    color: #222;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    display: inline-block;
+    transform: translate(-50%, -100%);
+}</style>
         </head>
         <body>
             <div id="map" style="height: 380px"></div> <!-- height: 500px; -->
@@ -265,6 +294,8 @@ class MapWidget(QWebEngineView):
                 }).addTo(map);
                 
                 var markers = [];
+                var wikidataLayer = L.layerGroup().addTo(map);
+                L.control.layers(null, { 'Wikidata entities near center': wikidataLayer }, { position: 'topright', collapsed: true }).addTo(map);
                 
                 new QWebChannel(qt.webChannelTransport, function(channel) {
                     window.jsHandler = channel.objects.jsHandler;
@@ -319,6 +350,92 @@ class MapWidget(QWebEngineView):
                     map.setView(position, zoom);
                 }
                 
+                var nearbyTimer = null;
+                var nearbyAbort = null;
+                
+                function escapeHtml(text) {
+                    var div = document.createElement('div');
+                    div.textContent = text;
+                    return div.innerHTML;
+                }
+                
+                function renderWikidataPoints(bindings) {
+                    wikidataLayer.clearLayers();
+                    bindings.forEach(function(b) {
+                        if (!b.item || !b.coord) return;
+                        var qid = b.item.value.split('/').pop();
+                        var entityUrl = 'https://www.wikidata.org/wiki/' + qid;
+                        var coordMatch = b.coord.value.match(/Point\\(([-\\d.]+) ([-\\d.]+)\\)/);
+                        if (!coordMatch) return;
+                        var lng = parseFloat(coordMatch[1]);
+                        var lat = parseFloat(coordMatch[2]);
+                        var label = (b.itemLabel && b.itemLabel.value) ? b.itemLabel.value : qid;
+                        
+                        var icon = L.divIcon({
+                            className: 'wd-point-icon',
+                            html: '<div class="wd-label">' + escapeHtml(label) + '</div>',
+                            iconSize: null,
+                            iconAnchor: [0, 0]
+                        });
+                        
+                        var marker = L.marker([lat, lng], { icon: icon }).addTo(wikidataLayer);
+                        marker.bindTooltip(qid, { direction: 'top', opacity: 0.95 });
+                        marker.on('click', function(e) {
+                            L.DomEvent.stopPropagation(e);
+                            if (window.jsHandler) {
+                                window.jsHandler.wikidataPointClickedSlot(entityUrl);
+                            }
+                        });
+                    });
+                }
+                
+                function fetchWikidataNear(center) {
+                    if (nearbyAbort) {
+                        nearbyAbort.abort();
+                    }
+                    nearbyAbort = new AbortController();
+                    var signal = nearbyAbort.signal;
+                    
+                    var query = 'SELECT DISTINCT ?item ?itemLabel ?coord WHERE {' +
+                        '  SERVICE wikibase:around {' +
+                        '    ?item wdt:P625 ?coord .' +
+                        '    bd:serviceParam wikibase:center "Point(' + center.lng.toFixed(5) + ' ' + center.lat.toFixed(5) + ')"^^geo:wktLiteral .' +
+                        '    bd:serviceParam wikibase:radius "1" .' +
+                        '  }' +
+                        '  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }' +
+                        '}' +
+                        '';
+                        //LIMIT 100
+                    
+                    var url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query);
+                    
+                    fetch(url, { headers: { 'Accept': 'application/sparql-results+json' }, signal: signal })
+                        .then(function(response) {
+                            if (!response.ok) {
+                                throw new Error('SPARQL request failed: ' + response.status);
+                            }
+                            return response.json();
+                        })
+                        .then(function(data) {
+                            var bindings = (data.results && data.results.bindings) || [];
+                            renderWikidataPoints(bindings);
+                        })
+                        .catch(function(err) {
+                            if (err.name === 'AbortError') return;
+                            console.log('Wikidata nearby query error: ' + err.message);
+                        });
+                }
+                
+                function scheduleNearbyQuery() {
+                    if (nearbyTimer) {
+                        clearTimeout(nearbyTimer);
+                    }
+                    nearbyTimer = setTimeout(function() {
+                        nearbyTimer = null;
+                        fetchWikidataNear(map.getCenter());
+                    }, 500);
+                }
+                
                 map.on('moveend', function(e) {
                 var center = map.getCenter();
                 var zoom = map.getZoom();
@@ -329,6 +446,7 @@ class MapWidget(QWebEngineView):
                         zoom
                     );
                 }
+                scheduleNearbyQuery();
             });
             
             </script>
@@ -417,6 +535,10 @@ class UploaderWindow(QMainWindow):
         # Search Logic Setup
         self.depicts = []
         self.place_of_creation = ''
+        # Flag: set when "generate + upload" clicked; cleared when upload starts
+        # or when generation fails. Prevents start_upload() from running before
+        # the background description generation has finished successfully.
+        self._upload_after_generation = False
 
         
         self.file_path = None
@@ -484,6 +606,7 @@ class UploaderWindow(QMainWindow):
             self.update_coordinate_in_app
         )
         self.map_widget.jsHandler.mapMoved.connect(self.update_map_link)
+        self.map_widget.jsHandler.urlCopied.connect(self.copy_wikidata_url_to_clipboard)
         
         self.labels_layout=QHBoxLayout()
         self.file_label = QLabel('No file selected', self)
@@ -510,7 +633,7 @@ class UploaderWindow(QMainWindow):
         # RIGHT HALF
         right_layout = QVBoxLayout()
         
-        # tab1
+        # ｔ ａ ｂ   ｏ ｂ ｊ ｅ ｃ ｔ
         tab_preset_place = QWidget()
         layout_preset_place = QVBoxLayout()
         layout_preset_place.addWidget(QLabel("Geographic object: building, street, station"))
@@ -532,7 +655,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_place.setLayout(layout_preset_place)
 
 
-        # thing in place
+        # ｔ ａ ｂ   ｏ ｂ ｊ ｅ ｃ ｔ   ｉ ｎ   ｌ ｏ ｃ ａ ｔ ｉ ｏ ｎ
         tab_preset_thing = QWidget()
         layout_preset_thing = QVBoxLayout()
 
@@ -558,7 +681,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_thing.setLayout(layout_preset_thing)
         
         
-        # tab3
+        # ｔ ａ ｂ   ａ ｄ ｄ ｒ ｅ ｓ ｓ
         tab_preset_03 = QWidget()
         layout_preset_03 = QVBoxLayout()
         layout_preset_03h = QHBoxLayout()
@@ -591,7 +714,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_03.setLayout(layout_preset_03)
 
 
-        # tab_automobile
+        # ｔ ａ ｂ   ａ ｕ ｔ ｏ ｍ ｏ ｂ ｉ ｌ ｅ
         tab_preset_automobile = QWidget()
         layout_preset_automobile = QVBoxLayout()
         layout_preset_automobileh = QHBoxLayout()
@@ -629,7 +752,7 @@ class UploaderWindow(QMainWindow):
         layout_preset_automobile.addLayout(generate_buttons_layout_automobile)
         tab_preset_automobile.setLayout(layout_preset_automobile)
 
-        # tab_train
+        # ｔ ａ ｂ   ｔ ｒ ａ ｉ ｎ
         tab_preset_train = QWidget()
         layout_preset_train = QVBoxLayout()
         layout_preset_trainh = QHBoxLayout()
@@ -664,7 +787,58 @@ class UploaderWindow(QMainWindow):
         generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset+upload_train'])
         layout_preset_train.addLayout(generate_buttons_layout_train)
         tab_preset_train.setLayout(layout_preset_train)
+
+        #ｔ ａ ｂ   ｂ ｕ ｓ
         
+        tab_preset_bus = QWidget()
+        layout_preset_bus = QVBoxLayout()
+        layout_preset_bush = QHBoxLayout()
+        layout_preset_bush2 = QHBoxLayout()
+
+        layout_preset_bus.addWidget(QLabel("Bus"))
+        
+        self.preset_bus_city = WikidataSearchWidget(placeholder_text="Search for city...",title="City wikidata entity:")
+        layout_preset_bush.addWidget(self.preset_bus_city)
+        
+        self.preset_bus_place = WikidataSearchWidget(placeholder_text="Search for street...",title="Street or place wikidata entity:")
+        layout_preset_bush.addWidget(self.preset_bus_place)
+        layout_preset_bus.addLayout(layout_preset_bush)
+        
+        self.preset_bus_model = WikidataSearchWidget(placeholder_text="Search for bus model...",title="Bus model")
+        layout_preset_bush2.addWidget(self.preset_bus_model)
+        
+        
+        self.preset_bus_depicts = WikidataSearchWidget(placeholder_text="Search for depicts...",title="Depicts (building, shop):")
+        layout_preset_bush2.addWidget(self.preset_bus_depicts)
+        layout_preset_bus.addLayout(layout_preset_bush)
+        layout_preset_bus.addLayout(layout_preset_bush2)
+        
+        layout_preset_bus.addWidget(QLabel("Identification string (Vehicle number or registration plate)"))
+        self.preset_bus_identification = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_identification)
+        self.preset_bus_identification.setStyleSheet(self.css_textedit)
+        
+        layout_preset_bus.addWidget(QLabel("Number (optional, for category number ### on buses)"))
+        self.preset_bus_number = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_number)
+        self.preset_bus_number.setStyleSheet(self.css_textedit)
+        
+        layout_preset_bus.addWidget(QLabel("Route (optional)"))
+        self.preset_bus_route = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_route)
+        self.preset_bus_route.setStyleSheet(self.css_textedit)
+                        
+        generate_buttons_layout_bus=QHBoxLayout()
+        self.gen_desc_buttons['preset_bus'] = QPushButton('Generate Description: bus', self)
+        self.gen_desc_buttons['preset_bus'].clicked.connect(self.generate_description)
+        generate_buttons_layout_bus.addWidget(self.gen_desc_buttons['preset_bus'])
+        
+        self.gen_desc_buttons['preset+upload_bus'] = QPushButton('Generate Description: bus and upload', self)
+        self.gen_desc_buttons['preset+upload_bus'].clicked.connect(self.generate_description_and_upload)
+        generate_buttons_layout_bus.addWidget(self.gen_desc_buttons['preset+upload_bus'])
+        layout_preset_bus.addLayout(generate_buttons_layout_bus)
+        tab_preset_bus.setLayout(layout_preset_bus)
+                
         # tab group
         self.label_preset_select = QLabel("Preset:")
         right_layout.addWidget(self.label_preset_select)
@@ -674,7 +848,7 @@ class UploaderWindow(QMainWindow):
         self.tab_presets.addTab(tab_preset_thing, "Object in place")
         self.tab_presets.addTab(tab_preset_03, "Building/Address on street")
         self.tab_presets.addTab(tab_preset_automobile, "Automobile")
-        #self.tab_presets.addTab(tab_preset_bus, "Bus")
+        self.tab_presets.addTab(tab_preset_bus, "Bus")
         self.tab_presets.addTab(tab_preset_train, "Train")
         #self.tab_presets.addTab(tab_preset_tram, "Tram)
         self.tab_presets.setCurrentIndex(0)
@@ -772,6 +946,10 @@ class UploaderWindow(QMainWindow):
         for button in self.gen_desc_buttons.values():
             button.setEnabled(True)
         self.upload_btn.setEnabled(True)
+        # If the thread finished without a successful generation
+        # (description_generated was never delivered), cancel any pending
+        # auto-upload so a later manual "Generate" won't surprise-upload.
+        self._upload_after_generation = False
         QApplication.restoreOverrideCursor()
                         
     def show_tutorial(self):
@@ -783,8 +961,13 @@ class UploaderWindow(QMainWindow):
         url = f"https://wikishootme.toolforge.org/#lat={lat}&lng={lon}&zoom={zoom}&layers=wikidata_image,wikidata_no_image"
         # Update the link label with the new URL
         self.wikidata_link_label.setText(f'<a href="{url}" style="color: #0066cc; text-decoration: underline;">Wikidata objects on Wikishootme map at this location</a>')
-        # Store the current URL for potential use elsewhere
-        self.current_map_url = url
+
+
+    def copy_wikidata_url_to_clipboard(self, url):
+        """Copies a Wikidata entity URL to the system clipboard when a map point is clicked."""
+        QApplication.clipboard().setText(url)
+        safe_url = html.escape(url)
+        self.log_output.append(f'Copied to clipboard: <a href="{safe_url}">{url}</a>')
             
     def on_preset_tab_change(self, index):
         if index==0:
@@ -796,7 +979,9 @@ class UploaderWindow(QMainWindow):
         if index==3:
             self.preset = 'automobile'  
         if index==4:
-            self.preset = 'train'   
+            self.preset = 'bus'   
+        if index==5:
+            self.preset = 'train'      
         
     def unload_file(self):
         self.image_label.setText('File not load')
@@ -865,12 +1050,21 @@ class UploaderWindow(QMainWindow):
         fields['train_depicts']=self.preset_train_depicts.get_selected_qids()
         fields['train_model']=self.preset_train_model.get_selected_qids()
         fields['train_identification']=self.preset_train_identification.text()
-                
+        
+        fields['bus_place']=self.preset_bus_place.get_selected_qids()
+        fields['bus_city']=self.preset_bus_city.get_selected_qids()
+        fields['bus_depicts']=self.preset_bus_depicts.get_selected_qids()
+        fields['bus_model']=self.preset_bus_model.get_selected_qids()
+        fields['bus_identification']=self.preset_bus_identification.text()
+        fields['bus_number']=self.preset_bus_number.text()
+        fields['bus_route']=self.preset_bus_route.text()                
         
         return fields
     def generate_description_and_upload(self):
-        self.generate_description()
-        self.start_upload()
+        self._upload_after_generation = True
+        if not self.generate_description():
+            # Generation didn't even start (invalid input): don't schedule upload
+            self._upload_after_generation = False
     def generate_description(self):
         self.upload_btn.setEnabled(False)
         is_invalid_input = False
@@ -886,7 +1080,7 @@ class UploaderWindow(QMainWindow):
 
             
         if is_invalid_input:
-            return
+            return False
         # Disable the button to prevent multiple concurrent generations
         self.desc_buttons_disable()
 
@@ -915,6 +1109,7 @@ class UploaderWindow(QMainWindow):
         
         # Launch the thread
         self.desc_thread.start()
+        return True
         
 
     def on_description_ready(self, description_dict):
@@ -932,6 +1127,13 @@ class UploaderWindow(QMainWindow):
         self.depicts = description_dict['depicts']
         self.place_of_creation = description_dict['place_of_creation']
         self.upload_btn.setEnabled(True)
+        
+        # If the "generate + upload" button was used, start the upload now.
+        # This runs only on success, AFTER all fields are populated:
+        # delayed here so start_upload() begins only after generation ends.
+        if self._upload_after_generation:
+            self._upload_after_generation = False
+            self.start_upload()
         
         
 

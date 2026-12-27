@@ -104,6 +104,7 @@ class WikidataSearchWidget(QWidget):
         # Selected Entities List
         self.selected_list_widget = QListWidget()
         self.selected_list_widget.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        
         self.selected_list_widget.setStyleSheet("""
             QListWidget {
                 background-color: #edf8b1;
