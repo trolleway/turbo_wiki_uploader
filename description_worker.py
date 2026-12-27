@@ -2,6 +2,7 @@
 from PyQt6.QtCore import QThread, pyqtSignal
 from exif_helper import ExifReader
 import os
+import re
 
 import requests
 from string import Template
@@ -17,6 +18,7 @@ class DescriptionGenerationThread(QThread):
 
 
 
+
     def __init__(self, file_path, username,wikidata_ids,location_wikidata_ids,USERAGENT,preset='place',preset_fields={},camera_location_lat=None,camera_location_lon=None):
         super().__init__()
         self.file_path = file_path
@@ -29,6 +31,9 @@ class DescriptionGenerationThread(QThread):
         self.camera_location_lat=camera_location_lat
         self.camera_location_lon=camera_location_lon
 
+    def normalize_spaces(self,text: str) -> str:
+        # Replaces two or more literal spaces with a single space
+        return re.sub(r" {2,}", " ", text)
 
     def get_wikidata_object(self,entity_id):
         """Retrieves both labels and claims for a given Wikidata ID.
@@ -339,23 +344,17 @@ class DescriptionGenerationThread(QThread):
                 export_place_of_creation_wdid = place_wdobj['id']
             
             elif self.preset=='train':
-            
                 #categories
                 categories=list()
                 categories_text=''
-
-                
-
+             
                 place_wdobj = self.get_wikidata_object(self.preset_fields.get('train_place','')[0])
                 model_wdobj = self.get_wikidata_object(self.preset_fields.get('train_model','')[0])
                                 
-
                 if self.check_wdobj_have_adm_loc(place_wdobj) == False: description_failed = True
                 if self.check_wdobj_have_labels(place_wdobj) == False: description_failed = True
                 if self.check_wdobj_have_labels(model_wdobj) == False: description_failed = True                
-                
-                                
-                
+                              
                 categories.append(self.wdobj_category(place_wdobj) )
                 categories.append('Category:Railway photographs taken on '+dateyyyymmdd)
                 
@@ -391,7 +390,64 @@ class DescriptionGenerationThread(QThread):
                 short_description = f"{registration}, {placename}"
                 export_place_of_creation_wdid = place_wdobj['id']
             
-            
+            elif self.preset=='bus':
+                #categories
+                categories=list()
+                categories_text=''
+                
+                place_wdobj = self.get_wikidata_object(self.preset_fields.get('bus_place','')[0])
+                city_wdobj = self.get_wikidata_object(self.preset_fields.get('bus_city','')[0])
+                model_wdobj = self.get_wikidata_object(self.preset_fields.get('bus_model','')[0])
+                                
+                if self.check_wdobj_have_adm_loc(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(city_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(model_wdobj) == False: description_failed = True                
+                                
+                categories.append(self.wdobj_category(place_wdobj) )
+                bus_number = self.preset_fields.get('bus_number','').strip() 
+                if bus_number != '':
+                    categories.append('Category:Number '+bus_number + ' on buses')
+                   
+                for wdid in self.preset_fields.get('bus_depicts')+ self.preset_fields.get('bus_model') + ['Q5638']:
+                    wdobj=self.get_wikidata_object(wdid)
+                    category = self.get_category_for_object_in_location(wdobj,place_wdobj)
+                    if category is None:
+                        category = self.wdobj_category(wdobj)
+                    if category is None or category == '' or category.strip()=='Category:':
+                        self.log_signal.emit(f"Error: please set category for http://wikidata.org/wiki/{wdid}")
+                    export_depicts.append(wdobj['id'])    
+                    
+                    self.log_signal.emit(category)
+                    if category is not None:
+                        if 'Category:' not in category:
+                            category = 'Category:'+category
+                        categories.append(category)
+                        category_for_location_needed = False
+                
+
+                categories = [x for x in categories if x is not None]
+                categories = [f"[[{item}]]\n" for item in categories]
+                categories = list(set(categories))
+                
+                if len(categories)>0:
+                    categories_text="\n".join(categories)  
+                    
+
+                placename = place_wdobj['labels']['en']['value']
+                model = model_wdobj['labels']['en']['value']
+                cityname = city_wdobj['labels']['en']['value']
+                identification=self.preset_fields.get('bus_identification','').strip()
+                if self.preset_fields.get('bus_route','') != '':
+                    routetext='. Route '+self.preset_fields.get('bus_route','')
+                else:
+                    routetext=''
+                commons_filename = self.normalize_spaces(f"{cityname} bus {identification} {model}  {timestamp2}{ext}")
+                short_description = f"{cityname} bus {identification} {placename}{routetext}"
+                export_place_of_creation_wdid = place_wdobj['id']
+                        
+                        
+            # Presets end
             if not self.camera_location_lat or not self.camera_location_lon:
                 self.log_signal.emit(f"Error: please set camera location coordinates")
                 description_failed = True

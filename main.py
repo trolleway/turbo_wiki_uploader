@@ -632,7 +632,7 @@ class UploaderWindow(QMainWindow):
         # RIGHT HALF
         right_layout = QVBoxLayout()
         
-        # tab1
+        # ｔ ａ ｂ   ｏ ｂ ｊ ｅ ｃ ｔ
         tab_preset_place = QWidget()
         layout_preset_place = QVBoxLayout()
         layout_preset_place.addWidget(QLabel("Geographic object: building, street, station"))
@@ -654,7 +654,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_place.setLayout(layout_preset_place)
 
 
-        # thing in place
+        # ｔ ａ ｂ   ｏ ｂ ｊ ｅ ｃ ｔ   ｉ ｎ   ｌ ｏ ｃ ａ ｔ ｉ ｏ ｎ
         tab_preset_thing = QWidget()
         layout_preset_thing = QVBoxLayout()
 
@@ -680,7 +680,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_thing.setLayout(layout_preset_thing)
         
         
-        # tab3
+        # ｔ ａ ｂ   ａ ｄ ｄ ｒ ｅ ｓ ｓ
         tab_preset_03 = QWidget()
         layout_preset_03 = QVBoxLayout()
         layout_preset_03h = QHBoxLayout()
@@ -713,7 +713,7 @@ class UploaderWindow(QMainWindow):
         tab_preset_03.setLayout(layout_preset_03)
 
 
-        # tab_automobile
+        # ｔ ａ ｂ   ａ ｕ ｔ ｏ ｍ ｏ ｂ ｉ ｌ ｅ
         tab_preset_automobile = QWidget()
         layout_preset_automobile = QVBoxLayout()
         layout_preset_automobileh = QHBoxLayout()
@@ -751,7 +751,7 @@ class UploaderWindow(QMainWindow):
         layout_preset_automobile.addLayout(generate_buttons_layout_automobile)
         tab_preset_automobile.setLayout(layout_preset_automobile)
 
-        # tab_train
+        # ｔ ａ ｂ   ｔ ｒ ａ ｉ ｎ
         tab_preset_train = QWidget()
         layout_preset_train = QVBoxLayout()
         layout_preset_trainh = QHBoxLayout()
@@ -786,7 +786,58 @@ class UploaderWindow(QMainWindow):
         generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset+upload_train'])
         layout_preset_train.addLayout(generate_buttons_layout_train)
         tab_preset_train.setLayout(layout_preset_train)
+
+        #ｔ ａ ｂ   ｂ ｕ ｓ
         
+        tab_preset_bus = QWidget()
+        layout_preset_bus = QVBoxLayout()
+        layout_preset_bush = QHBoxLayout()
+        layout_preset_bush2 = QHBoxLayout()
+
+        layout_preset_bus.addWidget(QLabel("Bus"))
+        
+        self.preset_bus_city = WikidataSearchWidget(placeholder_text="Search for city...",title="City wikidata entity:")
+        layout_preset_bush.addWidget(self.preset_bus_city)
+        
+        self.preset_bus_place = WikidataSearchWidget(placeholder_text="Search for street...",title="Street or place wikidata entity:")
+        layout_preset_bush.addWidget(self.preset_bus_place)
+        layout_preset_bus.addLayout(layout_preset_bush)
+        
+        self.preset_bus_model = WikidataSearchWidget(placeholder_text="Search for bus model...",title="Bus model")
+        layout_preset_bush2.addWidget(self.preset_bus_model)
+        
+        
+        self.preset_bus_depicts = WikidataSearchWidget(placeholder_text="Search for depicts...",title="Depicts (building, shop):")
+        layout_preset_bush2.addWidget(self.preset_bus_depicts)
+        layout_preset_bus.addLayout(layout_preset_bush)
+        layout_preset_bus.addLayout(layout_preset_bush2)
+        
+        layout_preset_bus.addWidget(QLabel("Identification string (Vehicle number or registration plate)"))
+        self.preset_bus_identification = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_identification)
+        self.preset_bus_identification.setStyleSheet(self.css_textedit)
+        
+        layout_preset_bus.addWidget(QLabel("Number (optional, for category number ### on buses)"))
+        self.preset_bus_number = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_number)
+        self.preset_bus_number.setStyleSheet(self.css_textedit)
+        
+        layout_preset_bus.addWidget(QLabel("Route (optional)"))
+        self.preset_bus_route = QLineEdit()
+        layout_preset_bus.addWidget(self.preset_bus_route)
+        self.preset_bus_route.setStyleSheet(self.css_textedit)
+                        
+        generate_buttons_layout_bus=QHBoxLayout()
+        self.gen_desc_buttons['preset_bus'] = QPushButton('Generate Description: bus', self)
+        self.gen_desc_buttons['preset_bus'].clicked.connect(self.generate_description)
+        generate_buttons_layout_bus.addWidget(self.gen_desc_buttons['preset_bus'])
+        
+        self.gen_desc_buttons['preset+upload_bus'] = QPushButton('Generate Description: bus and upload', self)
+        self.gen_desc_buttons['preset+upload_bus'].clicked.connect(self.generate_description_and_upload)
+        generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset+upload_bus'])
+        layout_preset_bus.addLayout(generate_buttons_layout_bus)
+        tab_preset_bus.setLayout(layout_preset_bus)
+                
         # tab group
         self.label_preset_select = QLabel("Preset:")
         right_layout.addWidget(self.label_preset_select)
@@ -796,7 +847,7 @@ class UploaderWindow(QMainWindow):
         self.tab_presets.addTab(tab_preset_thing, "Object in place")
         self.tab_presets.addTab(tab_preset_03, "Building/Address on street")
         self.tab_presets.addTab(tab_preset_automobile, "Automobile")
-        #self.tab_presets.addTab(tab_preset_bus, "Bus")
+        self.tab_presets.addTab(tab_preset_bus, "Bus")
         self.tab_presets.addTab(tab_preset_train, "Train")
         #self.tab_presets.addTab(tab_preset_tram, "Tram)
         self.tab_presets.setCurrentIndex(0)
@@ -928,7 +979,9 @@ class UploaderWindow(QMainWindow):
         if index==3:
             self.preset = 'automobile'  
         if index==4:
-            self.preset = 'train'   
+            self.preset = 'bus'   
+        if index==5:
+            self.preset = 'train'      
         
     def unload_file(self):
         self.image_label.setText('File not load')
@@ -997,7 +1050,14 @@ class UploaderWindow(QMainWindow):
         fields['train_depicts']=self.preset_train_depicts.get_selected_qids()
         fields['train_model']=self.preset_train_model.get_selected_qids()
         fields['train_identification']=self.preset_train_identification.text()
-                
+        
+        fields['bus_place']=self.preset_bus_place.get_selected_qids()
+        fields['bus_city']=self.preset_bus_city.get_selected_qids()
+        fields['bus_depicts']=self.preset_bus_depicts.get_selected_qids()
+        fields['bus_model']=self.preset_bus_model.get_selected_qids()
+        fields['bus_identification']=self.preset_bus_identification.text()
+        fields['bus_number']=self.preset_bus_number.text()
+        fields['bus_route']=self.preset_bus_route.text()                
         
         return fields
     def generate_description_and_upload(self):
