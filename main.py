@@ -404,7 +404,8 @@ class MapWidget(QWebEngineView):
                         '  }' +
                         '  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }' +
                         '}' +
-                        'LIMIT 100';
+                        '';
+                        //LIMIT 100
                     
                     var url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query);
                     
@@ -834,7 +835,7 @@ class UploaderWindow(QMainWindow):
         
         self.gen_desc_buttons['preset+upload_bus'] = QPushButton('Generate Description: bus and upload', self)
         self.gen_desc_buttons['preset+upload_bus'].clicked.connect(self.generate_description_and_upload)
-        generate_buttons_layout_train.addWidget(self.gen_desc_buttons['preset+upload_bus'])
+        generate_buttons_layout_bus.addWidget(self.gen_desc_buttons['preset+upload_bus'])
         layout_preset_bus.addLayout(generate_buttons_layout_bus)
         tab_preset_bus.setLayout(layout_preset_bus)
                 
@@ -960,8 +961,7 @@ class UploaderWindow(QMainWindow):
         url = f"https://wikishootme.toolforge.org/#lat={lat}&lng={lon}&zoom={zoom}&layers=wikidata_image,wikidata_no_image"
         # Update the link label with the new URL
         self.wikidata_link_label.setText(f'<a href="{url}" style="color: #0066cc; text-decoration: underline;">Wikidata objects on Wikishootme map at this location</a>')
-        # Store the current URL for potential use elsewhere
-        self.current_map_url = url
+
 
     def copy_wikidata_url_to_clipboard(self, url):
         """Copies a Wikidata entity URL to the system clipboard when a map point is clicked."""
