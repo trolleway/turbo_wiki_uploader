@@ -258,7 +258,7 @@ class DescriptionGenerationThread(QThread):
                 if self.check_wdobj_have_adm_loc(street_wdobj) == False: description_failed = True
                 
                 categories.append(self.wdobj_category(street_wdobj) )
-                categories.append(f'{housenumber} (house number)' )
+                categories.append(f'Category:{housenumber} (house number)' )
 
                 
                 for wdid in self.preset_fields.get('address_depicts'):
@@ -415,7 +415,7 @@ class DescriptionGenerationThread(QThread):
                 # route
                 if self.preset_fields.get('bus_route','') != '':
                     route=self.preset_fields.get('bus_route','')                                                              
-                    city_in_commons = self.wdobj_category(city_wdobj)
+                    city_in_commons = self.wdobj_category(city_wdobj).replace('Category:','')
                     categories.append(f'Category:Buses on route {route} in {city_in_commons}')
                    
                 for wdid in self.preset_fields.get('bus_depicts')+ self.preset_fields.get('bus_model') + ['Q5638']:
