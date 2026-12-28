@@ -248,6 +248,7 @@ class DescriptionGenerationThread(QThread):
                 #categories
                 categories=list()
                 categories_text=''
+                housenumber = self.preset_fields.get('address_housenumber','')
 
                 
                 city_wdobj = self.get_wikidata_object(self.preset_fields.get('address_city','')[0])
@@ -257,6 +258,8 @@ class DescriptionGenerationThread(QThread):
                 if self.check_wdobj_have_adm_loc(street_wdobj) == False: description_failed = True
                 
                 categories.append(self.wdobj_category(street_wdobj) )
+                categories.append(f'{housenumber} (house number)' )
+
                 
                 for wdid in self.preset_fields.get('address_depicts'):
                     wdobj=self.get_wikidata_object(wdid)
@@ -283,7 +286,7 @@ class DescriptionGenerationThread(QThread):
                     
                 cityname = city_wdobj['labels']['en']['value']
                 streetname = street_wdobj['labels']['en']['value']
-                housenumber = self.preset_fields.get('address_housenumber','')
+                
                 commons_filename = f"{cityname} {streetname} {housenumber} {timestamp2}{ext}"
                 short_description = f"{cityname} {streetname} {housenumber}"
                 export_place_of_creation_wdid = street_wdobj['id']
@@ -408,6 +411,12 @@ class DescriptionGenerationThread(QThread):
                 bus_number = self.preset_fields.get('bus_number','').strip() 
                 if bus_number != '':
                     categories.append('Category:Number '+bus_number + ' on buses')
+                    
+                # route
+                if self.preset_fields.get('bus_route','') != '':
+                    route=self.preset_fields.get('bus_route','')                                                              
+                    city_in_commons = self.wdobj_category(city_wdobj)
+                    categories.append(f'Category:Buses on route {route} in {city_in_commons}')
                    
                 for wdid in self.preset_fields.get('bus_depicts')+ self.preset_fields.get('bus_model') + ['Q5638']:
                     wdobj=self.get_wikidata_object(wdid)

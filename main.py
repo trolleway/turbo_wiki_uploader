@@ -279,6 +279,23 @@ class MapWidget(QWebEngineView):
     cursor: pointer;
     display: inline-block;
     transform: translate(-50%, -100%);
+}
+            .addr-point-icon {
+                background: transparent;
+                border: none;
+            }
+            .addr-point-icon .addr-label {
+    background: rgba(212, 240, 255, 0.95);
+    border: 1px solid #1a5f9e;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font: 11px/1.4 sans-serif;
+    color: #0b3d6b;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    display: inline-block;
+    transform: translate(-50%, -100%);
 }</style>
         </head>
         <body>
@@ -295,7 +312,11 @@ class MapWidget(QWebEngineView):
                 
                 var markers = [];
                 var wikidataLayer = L.layerGroup().addTo(map);
-                L.control.layers(null, { 'Wikidata entities near center': wikidataLayer }, { position: 'topright', collapsed: true }).addTo(map);
+                var addressLayer = L.layerGroup();
+                L.control.layers(null, {
+                    'Wikidata entities near center': wikidataLayer,
+                    'Addresses (addr:street + addr:housenumber)': addressLayer
+                }, { position: 'topright', collapsed: true }).addTo(map);
                 
                 new QWebChannel(qt.webChannelTransport, function(channel) {
                     window.jsHandler = channel.objects.jsHandler;
@@ -352,6 +373,10 @@ class MapWidget(QWebEngineView):
                 
                 var nearbyTimer = null;
                 var nearbyAbort = null;
+                
+                var addressTimer = null;
+                var addressAbort = null;
+                var preset = 'place';
                 
                 function escapeHtml(text) {
                     var div = document.createElement('div');
@@ -436,6 +461,159 @@ class MapWidget(QWebEngineView):
                     }, 500);
                 }
                 
+                var overpassEndpoints = [
+                    'https://overpass-api.de/api/interpreter',
+                    'https://overpass.kumi.systems/api/interpreter',
+                    'https://overpass.private.coffee/api/interpreter'
+                ];
+                
+                function renderAddressPoints(elements) {
+                    addressLayer.clearLayers();
+                    elements.forEach(function(el) {
+                        var lat = (el.type === 'node') ? el.lat : (el.center ? el.center.lat : null);
+                        var lon = (el.type === 'node') ? el.lon : (el.center ? el.center.lon : null);
+                        if (lat == null || lon == null) return;
+                        var tags = el.tags || {};
+                        var street = tags['addr:street'] ? tags['addr:street'] : '';
+                        var number = tags['addr:housenumber'] ? tags['addr:housenumber'] : '';
+                        var label = (street ? street + ' ' : '') + number;
+                        var osmUrl = 'https://www.openstreetmap.org/' + el.type + '/' + el.id;
+                        
+                        var icon = L.divIcon({
+                            className: 'addr-point-icon',
+                            html: '<div class="addr-label">' + escapeHtml(label) + '</div>',
+                            iconSize: null,
+                            iconAnchor: [0, 0]
+                        });
+                        
+                        var marker = L.marker([lat, lon], { icon: icon }).addTo(addressLayer);
+                        marker.bindTooltip(escapeHtml(label + '<br>' + osmUrl), { direction: 'top', opacity: 0.95 });
+                        marker.on('click', function(e) {
+                            L.DomEvent.stopPropagation(e);
+                            if (window.jsHandler) {
+                                window.jsHandler.wikidataPointClickedSlot(osmUrl);
+                            }
+                        });
+                    });
+                }
+                
+                function fetchAddresses() {
+                    if (map.getZoom() < 15) {
+                        addressLayer.clearLayers();
+                        return;
+                    }
+                    if (addressAbort) {
+                        addressAbort.abort();
+                    }
+                    addressAbort = new AbortController();
+                    var signal = addressAbort.signal;
+                    
+                    var b = map.getBounds();
+                    var bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
+                    var query = '[out:json][timeout:25];(node["addr:housenumber"](' + bbox +
+                        ');way["addr:housenumber"](' + bbox +
+                        ');relation["addr:housenumber"](' + bbox +
+                        '););out center;';
+                    queryOverpass(0, query, signal);
+                }
+                
+                function queryOverpass(index, query, signal) {
+                    if (index >= overpassEndpoints.length) {
+                        console.log('Overpass address query error: all endpoints failed');
+                        return;
+                    }
+                    var url = overpassEndpoints[index];
+                    var attemptAbort = new AbortController();
+                    var onOuterAbort = function() { attemptAbort.abort(); };
+                    signal.addEventListener('abort', onOuterAbort);
+                    var timeoutId = setTimeout(function() {
+                        attemptAbort.abort();
+                    }, 20000);
+                    
+                    fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'Accept': 'application/json'
+                        },
+                        body: 'data=' + encodeURIComponent(query),
+                        signal: attemptAbort.signal
+                    })
+                        .then(function(response) {
+                            if (!response.ok) {
+                                throw new Error('HTTP ' + response.status);
+                            }
+                            return response.json();
+                        })
+                        .then(function(data) {
+                            clearTimeout(timeoutId);
+                            signal.removeEventListener('abort', onOuterAbort);
+                            // Remember the working endpoint: try it first next time.
+                            if (index > 0) {
+                                var working = overpassEndpoints.splice(index, 1)[0];
+                                overpassEndpoints.unshift(working);
+                            }
+                            renderAddressPoints(data.elements || []);
+                        })
+                        .catch(function(err) {
+                            clearTimeout(timeoutId);
+                            signal.removeEventListener('abort', onOuterAbort);
+                            if (err.name === 'AbortError') {
+                                if (signal.aborted) return; // superseded by a newer query/drag
+                                console.log('Overpass query timed out at ' + overpassEndpoints[index]);
+                            } else {
+                                console.log('Overpass address query error at ' + overpassEndpoints[index] + ': ' + err.message);
+                            }
+                            queryOverpass(index + 1, query, signal);
+                        });
+                }
+                
+                function scheduleAddressQuery() {
+                    if (preset !== 'address') return;
+                    if (map.getZoom() < 15) {
+                        if (addressTimer) {
+                            clearTimeout(addressTimer);
+                            addressTimer = null;
+                        }
+                        if (addressAbort) {
+                            addressAbort.abort();
+                            addressAbort = null;
+                        }
+                        addressLayer.clearLayers();
+                        return;
+                    }
+                    if (addressTimer) {
+                        clearTimeout(addressTimer);
+                    }
+                    addressTimer = setTimeout(function() {
+                        addressTimer = null;
+                        fetchAddresses();
+                    }, 5000);
+                }
+                
+                function setPreset(newPreset) {
+                    preset = newPreset;
+                    if (preset === 'address') {
+                        if (!map.hasLayer(addressLayer)) {
+                            addressLayer.addTo(map);
+                        }
+                        scheduleAddressQuery();
+                    } else {
+                        if (addressTimer) {
+                            clearTimeout(addressTimer);
+                            addressTimer = null;
+                        }
+                        if (addressAbort) {
+                            addressAbort.abort();
+                            addressAbort = null;
+                        }
+                        addressLayer.clearLayers();
+                        if (map.hasLayer(addressLayer)) {
+                            map.removeLayer(addressLayer);
+                        }
+                    }
+                }
+                
                 map.on('moveend', function(e) {
                 var center = map.getCenter();
                 var zoom = map.getZoom();
@@ -447,6 +625,7 @@ class MapWidget(QWebEngineView):
                     );
                 }
                 scheduleNearbyQuery();
+                scheduleAddressQuery();
             });
             
             </script>
@@ -473,6 +652,14 @@ class MapWidget(QWebEngineView):
         
         js_code = f"setMapView([{lat}, {lon}], 15);"
         self.page().runJavaScript(js_code)
+
+    def set_preset(self, preset):
+        """Tell the embedded map which description preset is active.
+
+        The address overlay layer is only shown/queried when the preset
+        is 'address' (Building/Address on street tab).
+        """
+        self.page().runJavaScript(f"setPreset('{preset}');")
 
 
 
@@ -981,7 +1168,8 @@ class UploaderWindow(QMainWindow):
         if index==4:
             self.preset = 'bus'   
         if index==5:
-            self.preset = 'train'      
+            self.preset = 'train'
+        self.map_widget.set_preset(self.preset)      
         
     def unload_file(self):
         self.image_label.setText('File not load')
