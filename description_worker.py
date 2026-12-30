@@ -258,7 +258,7 @@ class DescriptionGenerationThread(QThread):
                 if self.check_wdobj_have_adm_loc(street_wdobj) == False: description_failed = True
                 
                 categories.append(self.wdobj_category(street_wdobj) )
-                categories.append(f'Category:{housenumber} (house number)' )
+                #categories.append(f'Category:{housenumber} (house number)' )
 
                 
                 for wdid in self.preset_fields.get('address_depicts'):
@@ -418,7 +418,7 @@ class DescriptionGenerationThread(QThread):
                     city_in_commons = self.wdobj_category(city_wdobj).replace('Category:','')
                     categories.append(f'Category:Buses on route {route} in {city_in_commons}')
                    
-                for wdid in self.preset_fields.get('bus_depicts')+ self.preset_fields.get('bus_model') + ['Q5638']:
+                for wdid in self.preset_fields.get('bus_depicts')+ self.preset_fields.get('bus_model') + ['Q5638'] + self.preset_fields.get('bus_place',''):
                     wdobj=self.get_wikidata_object(wdid)
                     category = self.get_category_for_object_in_location(wdobj,place_wdobj)
                     if category is None:
@@ -454,7 +454,81 @@ class DescriptionGenerationThread(QThread):
                 commons_filename = self.normalize_spaces(f"{cityname} bus {identification} {model}  {timestamp2}{ext}")
                 short_description = f"{cityname} bus {identification} {placename}{routetext}"
                 export_place_of_creation_wdid = place_wdobj['id']
-                        
+            
+            elif self.preset=='trolleybus':
+                #categories
+                categories=list()
+                categories_text=''
+                
+                places = self.preset_fields.get(self.preset+"_place", [])
+                if not places:
+                    raise ValueError("Missing required 'place' value.")
+                
+                citys = self.preset_fields.get(self.preset+"_city", [])
+                if not citys:
+                    raise ValueError("Missing required 'city' value.")
+                
+                models = self.preset_fields.get(self.preset+"_model", [])
+                if not models:
+                    raise ValueError("Missing required 'model' value.")
+                                
+                place_wdobj = self.get_wikidata_object(self.preset_fields.get(self.preset+'_place','')[0])
+                city_wdobj = self.get_wikidata_object(self.preset_fields.get(self.preset+'_city','')[0])
+                model_wdobj = self.get_wikidata_object(self.preset_fields.get(self.preset+'_model','')[0])
+                                
+                if self.check_wdobj_have_adm_loc(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(place_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(city_wdobj) == False: description_failed = True
+                if self.check_wdobj_have_labels(model_wdobj) == False: description_failed = True                
+                                
+                categories.append(self.wdobj_category(place_wdobj) )
+                trolleybus_number = self.preset_fields.get('trolleybus_number','').strip() 
+                if trolleybus_number != '':
+                    categories.append('Category:Number '+trolleybus_number + ' on trolleybuses')
+                    
+                # route
+                if self.preset_fields.get('trolleybus_route','') != '':
+                    route=self.preset_fields.get('trolleybus_route','')                                                              
+                    city_in_commons = self.wdobj_category(city_wdobj).replace('Category:','')
+                    categories.append(f'Category:Trolleybuses on route {route} in {city_in_commons}')
+                   
+                for wdid in self.preset_fields.get('trolleybus_depicts')+ self.preset_fields.get('trolleybus_model') + ['Q5639'] + self.preset_fields.get('trolleybus_place',''):
+                    wdobj=self.get_wikidata_object(wdid)
+                    category = self.get_category_for_object_in_location(wdobj,place_wdobj)
+                    if category is None:
+                        category = self.wdobj_category(wdobj)
+                    if category is None or category == '' or category.strip()=='Category:':
+                        self.log_signal.emit(f"Error: please set category for http://wikidata.org/wiki/{wdid}")
+                    export_depicts.append(wdobj['id'])    
+                    
+                    self.log_signal.emit(category)
+                    if category is not None:
+                        if 'Category:' not in category:
+                            category = 'Category:'+category
+                        categories.append(category)
+                        category_for_location_needed = False
+                
+
+                categories = [x for x in categories if x is not None]
+                categories = [f"[[{item}]]\n" for item in categories]
+                categories = list(set(categories))
+                
+                if len(categories)>0:
+                    categories_text="".join(categories)  
+                    
+
+                placename = place_wdobj['labels']['en']['value']
+                model = model_wdobj['labels']['en']['value']
+                cityname = city_wdobj['labels']['en']['value']
+                identification=self.preset_fields.get('trolleybus_identification','').strip()
+                if self.preset_fields.get('trolleybus_route','') != '':
+                    routetext='. Route '+self.preset_fields.get('trolleybus_route','')
+                else:
+                    routetext=''
+                commons_filename = self.normalize_spaces(f"{cityname} trolleybus {identification} {model}  {timestamp2}{ext}")
+                short_description = f"{cityname} trolleybus {identification} {placename}{routetext}"
+                export_place_of_creation_wdid = place_wdobj['id']
+                         
                         
             # Presets end
             if not self.camera_location_lat or not self.camera_location_lon:

@@ -169,11 +169,8 @@ class UploadThread(QThread):
         except Exception as e:
             # e.code holds 'fileexists-no-change'
             if e.code in ('fileexists-no-change','invalid-entity-id'):
-                # Send a clean, readable message to your PyQt text box
                 self.log_signal.emit(f"MediaWiki API Error ({e.code}): {e.info}")
-                
                 self.log_signal.emit("This file is an exact duplicate already on Commons.")
-
                 self.finished_signal.emit(True)
         
         
@@ -463,6 +460,7 @@ class MapWidget(QWebEngineView):
                 
                 var overpassEndpoints = [
                     'https://overpass-api.de/api/interpreter',
+                    'https://maps.vk.com/osm/tools/overpass/api',
                     'https://overpass.kumi.systems/api/interpreter',
                     'https://overpass.private.coffee/api/interpreter'
                 ];
@@ -510,8 +508,7 @@ class MapWidget(QWebEngineView):
                     
                     var b = map.getBounds();
                     var bbox = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
-                    var query = '[out:json][timeout:25];(node["addr:housenumber"](' + bbox +
-                        ');way["addr:housenumber"](' + bbox +
+                    var query = '[out:json][timeout:25];way["addr:housenumber"](' + bbox +
                         ');relation["addr:housenumber"](' + bbox +
                         '););out center;';
                     queryOverpass(0, query, signal);
@@ -1025,18 +1022,72 @@ class UploaderWindow(QMainWindow):
         generate_buttons_layout_bus.addWidget(self.gen_desc_buttons['preset+upload_bus'])
         layout_preset_bus.addLayout(generate_buttons_layout_bus)
         tab_preset_bus.setLayout(layout_preset_bus)
+
+        #ｔrolleybus   ｂ ｕ ｓ
+        
+        tab_preset_trolleybus = QWidget()
+        layout_preset_trolleybus = QVBoxLayout()
+        layout_preset_trolleybush = QHBoxLayout()
+        layout_preset_trolleybush2 = QHBoxLayout()
+
+        layout_preset_trolleybus.addWidget(QLabel("Trolleybus"))
+        
+        self.preset_trolleybus_city = WikidataSearchWidget(placeholder_text="Search for city...",title="City wikidata entity:")
+        layout_preset_trolleybush.addWidget(self.preset_trolleybus_city)
+        
+        self.preset_trolleybus_place = WikidataSearchWidget(placeholder_text="Search for street...",title="Street or place wikidata entity:")
+        layout_preset_trolleybush.addWidget(self.preset_trolleybus_place)
+        layout_preset_trolleybus.addLayout(layout_preset_trolleybush)
+        
+        self.preset_trolleybus_model = WikidataSearchWidget(placeholder_text="Search for trolleybus model...",title="Trolleybus model")
+        layout_preset_trolleybush2.addWidget(self.preset_trolleybus_model)
+        
+        
+        self.preset_trolleybus_depicts = WikidataSearchWidget(placeholder_text="Search for depicts...",title="Depicts (building, shop):")
+        layout_preset_trolleybush2.addWidget(self.preset_trolleybus_depicts)
+        layout_preset_trolleybus.addLayout(layout_preset_trolleybush)
+        layout_preset_trolleybus.addLayout(layout_preset_trolleybush2)
+        
+        layout_preset_trolleybus.addWidget(QLabel("Identification string (Vehicle number or registration plate)"))
+        self.preset_trolleybus_identification = QLineEdit()
+        layout_preset_trolleybus.addWidget(self.preset_trolleybus_identification)
+        self.preset_trolleybus_identification.setStyleSheet(self.css_textedit)
+        
+        layout_preset_trolleybus.addWidget(QLabel("Number (optional, for category number ### on trolleybuses)"))
+        self.preset_trolleybus_number = QLineEdit()
+        layout_preset_trolleybus.addWidget(self.preset_trolleybus_number)
+        self.preset_trolleybus_number.setStyleSheet(self.css_textedit)
+        
+        layout_preset_trolleybus.addWidget(QLabel("Route (optional)"))
+        self.preset_trolleybus_route = QLineEdit()
+        layout_preset_trolleybus.addWidget(self.preset_trolleybus_route)
+        self.preset_trolleybus_route.setStyleSheet(self.css_textedit)
+                        
+        generate_buttons_layout_trolleybus=QHBoxLayout()
+        self.gen_desc_buttons['preset_trolleybus'] = QPushButton('Generate Description: trolleybus', self)
+        self.gen_desc_buttons['preset_trolleybus'].clicked.connect(self.generate_description)
+        generate_buttons_layout_trolleybus.addWidget(self.gen_desc_buttons['preset_trolleybus'])
+        
+        self.gen_desc_buttons['preset+upload_trolleybus'] = QPushButton('Generate Description: trolleybus and upload', self)
+        self.gen_desc_buttons['preset+upload_trolleybus'].clicked.connect(self.generate_description_and_upload)
+        generate_buttons_layout_trolleybus.addWidget(self.gen_desc_buttons['preset+upload_trolleybus'])
+        layout_preset_trolleybus.addLayout(generate_buttons_layout_trolleybus)
+        tab_preset_trolleybus.setLayout(layout_preset_trolleybus)
                 
+                
+                                
         # tab group
         self.label_preset_select = QLabel("Preset:")
         right_layout.addWidget(self.label_preset_select)
         self.tab_presets = QTabWidget()
         self.tab_presets.addTab(tab_preset_place, "Geographic object")
-        #self.tab_presets.addTab(tab_preset_02, "Object in place 0")
         self.tab_presets.addTab(tab_preset_thing, "Object in place")
         self.tab_presets.addTab(tab_preset_03, "Building/Address on street")
         self.tab_presets.addTab(tab_preset_automobile, "Automobile")
         self.tab_presets.addTab(tab_preset_bus, "Bus")
+        self.tab_presets.addTab(tab_preset_trolleybus, "Trolleybus")
         self.tab_presets.addTab(tab_preset_train, "Train")
+
         #self.tab_presets.addTab(tab_preset_tram, "Tram)
         self.tab_presets.setCurrentIndex(0)
         self.tab_presets.currentChanged.connect(self.on_preset_tab_change)
@@ -1122,10 +1173,8 @@ class UploaderWindow(QMainWindow):
 
     def desc_buttons_disable(self):
 
-        self.gen_desc_buttons['preset_place'].setEnabled(False)
-        self.gen_desc_buttons['preset_thing'].setEnabled(False)
-        self.gen_desc_buttons['preset_03'].setEnabled(False)
-        self.gen_desc_buttons['preset_automobile'].setEnabled(False)
+        for button in self.gen_desc_buttons.values():
+            button.setEnabled(False)
         
         self.upload_btn.setEnabled(False)
 
@@ -1166,8 +1215,10 @@ class UploaderWindow(QMainWindow):
         if index==3:
             self.preset = 'automobile'  
         if index==4:
-            self.preset = 'bus'   
+            self.preset = 'bus'
         if index==5:
+            self.preset = 'trolleybus'    
+        if index==6:
             self.preset = 'train'
         self.map_widget.set_preset(self.preset)      
         
@@ -1247,6 +1298,14 @@ class UploaderWindow(QMainWindow):
         fields['bus_number']=self.preset_bus_number.text()
         fields['bus_route']=self.preset_bus_route.text()                
         
+        fields['trolleybus_place']=self.preset_trolleybus_place.get_selected_qids()
+        fields['trolleybus_city']=self.preset_trolleybus_city.get_selected_qids()
+        fields['trolleybus_depicts']=self.preset_trolleybus_depicts.get_selected_qids()
+        fields['trolleybus_model']=self.preset_trolleybus_model.get_selected_qids()
+        fields['trolleybus_identification']=self.preset_trolleybus_identification.text()
+        fields['trolleybus_number']=self.preset_trolleybus_number.text()
+        fields['trolleybus_route']=self.preset_trolleybus_route.text()   
+                
         return fields
     def generate_description_and_upload(self):
         self._upload_after_generation = True
