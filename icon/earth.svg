@@ -1,0 +1,48 @@
+<svg xmlns="http://w3.org" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <clipPath id="globe-clip">
+      <circle cx="128" cy="128" r="112" />
+    </clipPath>
+  </defs>
+
+  <!-- Ocean Background -->
+  <circle cx="128" cy="128" r="112" fill="#2B7FFF" />
+
+  <!-- Continents (Europe-centered) -->
+  <g clip-path="url(#globe-clip)" fill="#34C759">
+    <!-- Greenland / North Atlantic Island -->
+    <path d="M 38 36 Q 55 24 72 34 Q 76 50 56 58 Q 36 56 38 36 Z" />
+
+    <!-- UK & Ireland -->
+    <path d="M 78 74 Q 86 70 90 80 Q 88 90 78 88 Q 74 82 78 74 Z" />
+    <path d="M 67 82 Q 72 80 73 87 Q 69 90 67 82 Z" />
+
+    <!-- Connected Scandinavia, Continental Europe & Asia -->
+    <path d="M 80 112 
+             Q 82 96 100 92 
+             Q 110 86 116 84 
+             Q 118 89 124 88 
+             Q 132 82 130 68 
+             Q 125 66 122 72 
+             Q 115 76 113 66 
+             Q 112 40 138 34 
+             Q 154 38 156 56 
+             Q 174 54 198 50 
+             L 248 50 
+             L 248 165 
+             Q 210 162 192 142 
+             Q 178 148 172 132 
+             Q 158 134 150 120 
+             Q 138 124 134 114 
+             Q 124 116 122 124 
+             L 114 114 
+             Q 104 116 98 110 
+             Q 88 120 80 112 Z" />
+
+    <!-- Africa -->
+    <path d="M 82 134 Q 104 124 130 130 Q 148 134 158 154 L 172 162 Q 164 186 154 204 Q 144 232 128 234 Q 116 230 114 204 Q 110 182 94 176 Q 74 170 74 150 Q 76 138 82 134 Z" />
+  </g>
+
+  <!-- Outer Ring -->
+  <circle cx="128" cy="128" r="112" fill="none" stroke="#1D5FD6" stroke-width="6" />
+</svg>

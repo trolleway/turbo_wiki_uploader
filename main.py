@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QLabel,
 
 from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtCore import QThread, QTimer, QObject, pyqtSlot, pyqtSignal, QEvent
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap,QIcon
 from PyQt6.QtCore import Qt,QUrl,pyqtSlot
 from PyQt6.QtGui import QAction, QKeySequence
 
@@ -1453,8 +1453,14 @@ class UploaderWindow(QMainWindow):
 
 
 if __name__ == '__main__':
+    def resource_path(relative_path):
+        base_path = getattr(sys, '_MEIPASS', os.path.abspath("."))
+        return os.path.join(base_path, relative_path)
+
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(resource_path("icon.ico")))
     window = UploaderWindow()
+    window.setWindowIcon(QIcon(resource_path("icon.ico")))
     settings = QSettings(ORG_NAME, APP_NAME)
     is_first_run = settings.value("first_run", True, type=bool)
     window.show()

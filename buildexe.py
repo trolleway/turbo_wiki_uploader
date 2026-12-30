@@ -37,6 +37,10 @@ subprocess.run(
         "turbo wiki uploader",
         "--onefile",
         "--noconsole",
+        "--icon",
+        "icon.ico",
+        "--add-data" ,
+        "icon.ico;.",
 
         "--distpath",
         output_dir,
