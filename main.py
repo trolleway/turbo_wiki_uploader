@@ -1195,9 +1195,10 @@ class UploaderWindow(QMainWindow):
     def update_map_link(self, lat, lon, zoom):
         """Update the link label with Wikishootme URL when map moves."""
         url = f"https://wikishootme.toolforge.org/#lat={lat}&lng={lon}&zoom={zoom}&layers=wikidata_image,wikidata_no_image"
+        url_geohack=f"https://geohack.toolforge.org/geohack.php?language=en&params={lat};{lon}_scale:1000"
         # Update the link label with the new URL
-        self.wikidata_link_label.setText(f'<a href="{url}" style="color: #0066cc; text-decoration: underline;">Wikidata objects on Wikishootme map at this location</a>')
-
+        self.wikidata_link_label.setText(f'<a href="{url}" style="color: #0066cc; text-decoration: underline;">Wikishootme</a> <a href="{url_geohack}" style="color: #0066cc; text-decoration: underline;">Geohack</a>')
+        
 
     def copy_wikidata_url_to_clipboard(self, url):
         """Copies a Wikidata entity URL to the system clipboard when a map point is clicked."""
