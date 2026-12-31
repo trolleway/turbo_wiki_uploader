@@ -997,20 +997,23 @@ class UploaderWindow(QMainWindow):
         layout_preset_bus.addLayout(layout_preset_bush)
         layout_preset_bus.addLayout(layout_preset_bush2)
         
-        layout_preset_bus.addWidget(QLabel("Identification string (Vehicle number or registration plate)"))
+        numbers_bus_layout=QHBoxLayout()
+        numbers_bus_layout.addWidget(QLabel("Identification string (Vehicle number or registration plate)"))
         self.preset_bus_identification = QLineEdit()
-        layout_preset_bus.addWidget(self.preset_bus_identification)
+        numbers_bus_layout.addWidget(self.preset_bus_identification)
         self.preset_bus_identification.setStyleSheet(self.css_textedit)
         
-        layout_preset_bus.addWidget(QLabel("Number (optional, for category number ### on buses)"))
+        numbers_bus_layout.addWidget(QLabel("Number (optional, for category number ### on buses)"))
         self.preset_bus_number = QLineEdit()
-        layout_preset_bus.addWidget(self.preset_bus_number)
+        numbers_bus_layout.addWidget(self.preset_bus_number)
         self.preset_bus_number.setStyleSheet(self.css_textedit)
         
-        layout_preset_bus.addWidget(QLabel("Route (optional)"))
+        numbers_bus_layout.addWidget(QLabel("Route (optional)"))
         self.preset_bus_route = QLineEdit()
-        layout_preset_bus.addWidget(self.preset_bus_route)
+        numbers_bus_layout.addWidget(self.preset_bus_route)
         self.preset_bus_route.setStyleSheet(self.css_textedit)
+        
+        layout_preset_bus.addLayout(numbers_bus_layout)
                         
         generate_buttons_layout_bus=QHBoxLayout()
         self.gen_desc_buttons['preset_bus'] = QPushButton('Generate Description: bus', self)
